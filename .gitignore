@@ -1,0 +1,11 @@
+# 個人の設定・一時ファイル
+.claude/settings.local.json
+__pycache__/
+*.pyc
+desktop.ini
+.DS_Store
+# 元データ（大きい・患者情報が写り込む可能性があるもの）は入れない
+*.zip
+*.raw
+*.zraw
+*.mhd

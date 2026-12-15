@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>筋骨格エコー練習</title>
+<meta name="claude:search" content="超音波（エコー）の当て方と見え方を練習するブラウザ用シミュレーター。大腿と肩を選べる。太ももの図の上でプローブを動かすと、大腿四頭筋の短軸像・長軸像の模擬エコー画像がその場で切り替わる。公開データの実画像（大腿の横断パノラマ）に切り替えて見ることもできる。肩では上腕二頭筋長頭腱・肩甲下筋腱・棘上筋腱・棘下筋の標準走査6種類の模擬画像を見られる。深さ・ゲイン・プローブの傾きの調整、筋の名称表示、筋厚の計測、部位当てクイズができる。暗いエコー装置のモニター風の画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1618;--pn:#162125;--ln:#27373c;--ink:#e6eef0;--mut:#a3b5ba;--acc:#4fd1c5;--mk:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+header{max-width:1320px;margin:0 auto;padding:20px max(3vw,16px) 6px}
+h1{font-size:clamp(28px,3.4vw,40px);line-height:1.1;margin:0 0 6px;font-weight:700}
+header p{margin:0;color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) minmax(0,300px);gap:16px;padding:14px max(3vw,16px) 32px;max-width:1320px;margin:0 auto;align-items:start}
+@media(max-width:1080px){main{grid-template-columns:minmax(0,230px) minmax(0,1fr)}#ctrl{grid-column:1/-1}}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}#leg{max-height:360px}}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px}
+h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:500}
+#ctrl h2:not(:first-child){margin-top:18px}
+#leg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+#leg:active{cursor:grabbing}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.mbar{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mut);margin-bottom:8px}
+#us{width:100%;height:auto;display:block;border-radius:8px;background:#000;touch-action:none}
+#bar{margin-top:10px;min-height:44px;display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;font-size:15px}
+#bar b{color:var(--acc)}
+#bar .ok{color:#7ee2a8}#bar .ng{color:var(--mk)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;border:1px solid var(--ln);background:#0f1a1d;color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+.seg button{flex:1 1 auto}
+button[aria-pressed=true]{background:var(--acc);color:#05302c;border-color:var(--acc);font-weight:700}
+button:hover{border-color:var(--acc)}
+button:disabled,input:disabled{opacity:.4;cursor:not-allowed}
+#bar a{color:var(--acc)}
+button:focus-visible,input:focus-visible,#leg:focus-visible{outline:2px solid var(--mk);outline-offset:2px}
+label{display:block;margin-top:10px}
+label span{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc);margin:0}
+#con{width:100%;margin-top:14px}
+#views button{flex:1 1 40%;font-size:14px}
+#tips{margin:0;padding-left:1.2em;font-size:15px}
+#tips li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>筋骨格エコー練習</h1>
+  <p>図の上でプローブを動かすと、その位置のエコー画像が表示されます。部位は大腿と肩を選べます。</p>
+</header>
+<main>
+  <section id="legPane">
+    <h2>プローブを当てる位置</h2>
+    <svg id="leg" viewBox="0 0 340 590" tabindex="0" role="application" aria-label="右の太もも（前から見た図）。ドラッグまたは矢印キーでプローブを動かす"></svg>
+    <p class="hint">ドラッグで移動、矢印キーで微調整、R キーで向きを切り替え</p>
+  </section>
+  <section id="monPane">
+    <div class="mbar"><span>リニアプローブ 幅 4.5cm</span><span id="stat"></span></div>
+    <canvas id="us" width="560" height="440" aria-label="模擬エコー画像"></canvas>
+    <div id="bar"></div>
+    <p class="note">※ 「模擬画像」はプログラムで作った画像で、本物のエコー画像ではありません。「実画像」は公開研究データ（DeepACSA）の画像です。</p>
+  </section>
+  <section id="ctrl">
+    <h2>部位</h2>
+    <div class="seg"><button id="rgT" aria-pressed="true">大腿</button><button id="rgS" aria-pressed="false">肩</button></div>
+    <div id="thighCtl">
+    <h2>画像</h2>
+    <div class="seg"><button id="srcSim" aria-pressed="true">模擬画像</button><button id="srcReal" aria-pressed="false">実画像</button></div>
+    <h2>走査の向き</h2>
+    <div class="seg"><button id="axS" aria-pressed="true">短軸（輪切り）</button><button id="axL" aria-pressed="false">長軸（縦切り）</button></div>
+    <h2>位置</h2>
+    <div class="seg"><button id="pP">近位</button><button id="pM">中央</button><button id="pD">遠位</button></div>
+    </div>
+    <div id="shCtl" hidden>
+    <h2>走査</h2>
+    <div class="seg" id="views"></div>
+    <label for="slide"><span>プローブを横にずらす<output id="oSlide">0.0cm</output></span><input id="slide" type="range" min="-1.5" max="1.5" step="0.1" value="0"></label>
+    </div>
+    <h2>モード</h2>
+    <div class="seg"><button id="mV" aria-pressed="true">観察</button><button id="mM" aria-pressed="false">計測</button><button id="mQ" aria-pressed="false">クイズ</button></div>
+    <div class="seg" style="margin-top:6px"><button id="lbl" aria-pressed="true">名称を表示</button></div>
+    <h2>画像の調整</h2>
+    <label for="tilt"><span>プローブの傾き<output id="oTilt">0°</output></span><input id="tilt" type="range" min="-20" max="20" step="1" value="0"></label>
+    <label for="depth"><span>深さ<output id="oDepth">5.0cm</output></span><input id="depth" type="range" min="2" max="7" step="0.5" value="5"></label>
+    <label for="gain"><span>ゲイン（明るさ）<output id="oGain">100%</output></span><input id="gain" type="range" min="50" max="200" step="5" value="100"></label>
+    <button id="con" aria-pressed="false">力を入れる（大腿四頭筋の収縮）</button>
+    <h2>この画像のポイント</h2>
+    <ul id="tips"></ul>
+  </section>
+</main>
+<script src="real_data.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const FOOT=4.5, W=560, H=440, ACC='#4fd1c5', MK='#ff7a59';
+const NAMES=['','皮膚','皮下脂肪','大腿直筋','中間広筋','外側広筋','内側広筋','大腿骨（表面）','音響陰影'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={region:'thigh',view:3,du:0,src:'sim',x:0.4,z:11,axis:'short',tilt:0,depth:5,gain:1,con:0,conGoal:0,labels:true,mode:'view',meas:[],hover:null,q:null,need:true};
+
+/* ---- 乱数・ノイズ ---- */
+function hash(x,y,s){let h=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1440662683))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+
+/* ---- 解剖モデル（単位 cm）----
+   x: 内外側（+ が外側）, y: 皮膚からの深さ, z: 鼠径部からの距離（近位→遠位）, c: 収縮 0〜1 */
+function geom(z,c){
+  const t=clamp((z-4)/22,0,1);
+  const fat=lerp(0.55,0.8,t), rfTop=0.12+fat;
+  const rfW=lerp(4.6,2.4,t)*(1-0.1*c), rfH=lerp(2.3,0.6,t)*(1+0.3*c);
+  const viH=lerp(1.7,1.1,t)*(1+0.18*c), femR=1.5;
+  return {t,rfTop,rfW,rfH,rfCx:lerp(0.2,-0.4,t),rfCy:rfTop+rfH/2,femR,femCx:0.5,femTop:rfTop+rfH+viH,femCy:rfTop+rfH+viH+femR,vm:lerp(0,1.3,t*t)};
+}
+/* 1皮膚 2皮下脂肪 3大腿直筋 4中間広筋 5外側広筋 6内側広筋 7骨皮質 8音響陰影 */
+function cls(x,y,g){
+  if(y<0.12) return 1;
+  if(y<g.rfTop+0.06*Math.sin(x*1.7)) return 2;
+  const dx=x-g.femCx;
+  if(Math.abs(dx)<g.femR){const ys=g.femCy-Math.sqrt(g.femR*g.femR-dx*dx);if(y>=ys) return y<ys+0.12?7:8;}
+  const ex=(x-g.rfCx)/(g.rfW/2), ey=(y-g.rfCy)/(g.rfH/2);
+  if(ex*ex+ey*ey<1) return 3;
+  const d=y-g.rfTop;
+  if(x>g.rfCx+g.rfW*0.3+d*0.6) return 5;
+  if(x<g.rfCx-g.rfW*0.3-d*0.5+g.vm) return 6;
+  return 4;
+}
+/* 組織ごとの反射の強さ（an: 異方性による減弱） */
+function echo(lb,x,y,z,g,an){
+  if(lb===1) return 0.55+0.3*vn(x*9+z*3,y*30,3);
+  if(lb===2){const F=y*5+2*vn(x*0.8+11,z*0.8,5)+0.8*vn(x*2.1,z*2.1+7,6),f=F-Math.floor(F),s=Math.abs(f-0.5)*2;
+    return 0.13+0.06*vn(x*4,y*4+z,8)+(s>0.86?0.6*(s-0.86)/0.14:0);}
+  if(lb===7){const k=(x-g.femCx)/g.femR;return 0.35+0.65*Math.sqrt(Math.max(0,1-k*k));}
+  if(lb===8) return 0.02+0.03*vn(x*6,y*6+z,9);
+  // 筋：線維の向き（羽状角）に沿って伸びる筋周膜のパターン
+  const th=lb===3?(y<g.rfCy?0.22:-0.22):lb===4?0.12:lb===5?0.26:-0.26;
+  const cs=Math.cos(th),sn=Math.sin(th),b=y*cs-z*sn,al=y*sn+z*cs;
+  const n=vn(x*6.5+lb*13,b*8,7)*0.65+vn(x*15+lb*7,b*18,8)*0.35;
+  const p=n>0.6?(n-0.6)/0.4:0, m=0.55+0.45*vn(al*1.3,x*2,12);
+  let e=0.18+0.85*p*m*an;
+  if(lb===3&&g.t<0.8&&Math.abs(y-g.rfCy)<0.04&&Math.abs(x-g.rfCx)<g.rfW*0.25*(1-g.t)) e=Math.max(e,0.8*an);
+  return e;
+}
+
+/* ---- 画像の生成 ---- */
+const cv=$('us'),ctx=cv.getContext('2d');
+let R=null;
+
+/* ---- 実画像（DeepACSA）---- */
+const RI=(window.REAL&&window.REAL.images)||[];
+const lvZ=l=>31*(1-l/100);   // 大腿骨長の % → 太ももの図の位置（cm）。% は膝側からと推定
+const RIMG=RI.map(e=>{const o={e,img:new Image(),mask:new Image(),ok:0};o.img.onload=o.mask.onload=()=>{o.ok++;S.need=true;};o.img.src=e.img;o.mask.src=e.mask;return o;});
+const oc=document.createElement('canvas'),ocx=oc.getContext('2d',{willReadFrequently:true});
+function realIdx(){let b=0;RI.forEach((e,i)=>{if(Math.abs(lvZ(e.level)-S.z)<Math.abs(lvZ(RI[b].level)-S.z))b=i;});return b;}
+const realLen=e=>(e.skin.length-1)*window.REAL.step;
+function realS(e){const L=realLen(e);return L<=FOOT?L/2:FOOT/2+clamp((5.5-S.x)/10,0,1)*(L-FOOT);}
+function sToX(e,s){const L=realLen(e);return L<=FOOT?S.x:5.5-10*clamp((s-FOOT/2)/(L-FOOT),0,1);}
+function grab(im,iw,ih,k,p){ocx.setTransform(1,0,0,1,0,0);ocx.fillStyle='#000';ocx.fillRect(0,0,iw,ih);
+  ocx.setTransform(k,0,0,k,iw/2,3);ocx.rotate(-p[2]);ocx.translate(-p[0],-p[1]);ocx.drawImage(im,0,0);return ocx.getImageData(0,0,iw,ih).data;}
+function renderReal(){
+  const ppc=Math.min((H-50)/S.depth,(W-100)/FOOT),iw=Math.round(FOOT*ppc),ih=Math.round(S.depth*ppc),N=iw*ih;
+  const o=RIMG[realIdx()],e=o.e;oc.width=iw;oc.height=ih;
+  const lab=new Uint8Array(N),img=ctx.createImageData(iw,ih),px=img.data,cnt=Array(9).fill(0),sx=Array(9).fill(0),sy=Array(9).fill(0);
+  if(o.ok>=2){
+    // プローブ位置の皮膚の傾きに合わせて画像を回し、幅 4.5cm を切り出す
+    const f=realS(e)/window.REAL.step,i0=Math.min(Math.floor(f),e.skin.length-2),t=f-i0,a=e.skin[i0],b=e.skin[i0+1];
+    const p=[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)],k=ppc/e.ppc;
+    const d=grab(o.img,iw,ih,k,p),m=grab(o.mask,iw,ih,k,p);
+    for(let i=0;i<N;i++){const j=i*4,v=Math.min(255,d[j]*S.gain);px[j]=px[j+1]=px[j+2]=v;px[j+3]=255;
+      if(m[j]>127){lab[i]=3;cnt[3]++;sx[3]+=i%iw;sy[3]+=(i/iw)|0;}}
+  } else for(let i=0;i<N;i++)px[i*4+3]=255;
+  // 輪郭を描いた画像（名称表示用）
+  const imgL=new ImageData(new Uint8ClampedArray(px),iw,ih),q=imgL.data;
+  for(let r=2;r<ih-2;r++)for(let c=2;c<iw-2;c++){const i=r*iw+c;if(lab[i]!==3)continue;
+    if(lab[i-2]!==3||lab[i+2]!==3||lab[i-2*iw]!==3||lab[i+2*iw]!==3){const j=i*4;q[j]=79;q[j+1]=209;q[j+2]=197;}}
+  finish(lab,img,iw,ih,ppc,cnt,sx,sy);R.imgL=imgL;R.real=e;
+}
+function finish(lab,img,iw,ih,ppc,cnt,sx,sy){
+  const N=iw*ih,tgt=[],best=Array(cnt.length).fill(Infinity),anc=[];
+  for(let l=1;l<cnt.length;l++)if(cnt[l])tgt[l]=[l<=2?iw*0.16:sx[l]/cnt[l],sy[l]/cnt[l]];
+  for(let r=0;r<ih;r+=2)for(let c=0;c<iw;c+=2){const l=lab[r*iw+c],t=tgt[l];if(!t)continue;const d=(c-t[0])**2+(r-t[1])**2;if(d<best[l]){best[l]=d;anc[l]=[c,r];}}
+  R={iw,ih,ppc,lab,img,cnt,anc,N,ox:Math.round((W-iw)/2)-14,oy:34};
+}
+function render(){if(S.region==='shoulder')renderShoulder();else if(S.src==='real'&&RI.length)renderReal();else renderSim();}
+
+/* ---- 模擬画像 ---- */
+function renderSim(){
+  const ppc=Math.min((H-50)/S.depth,(W-100)/FOOT);
+  const iw=Math.round(FOOT*ppc),ih=Math.round(S.depth*ppc),N=iw*ih;
+  const lab=new Uint8Array(N),val=new Float32Array(N),short=S.axis==='short';
+  const an=0.15+0.85*Math.exp(-((S.tilt/9)**2));
+  const gS=geom(S.z,S.con),cols=[];
+  for(let c=0;c<iw;c++){const u=(c+0.5)/ppc;
+    if(short){const x=S.x+FOOT/2-u;cols.push({x,z:S.z,g:gS,lat:x,el:S.z});}
+    else{const z=S.z-FOOT/2+u;cols.push({x:S.x,z,g:geom(z,S.con),lat:z,el:S.x});}}
+  for(let r=0;r<ih;r++){const y=(r+0.5)/ppc;for(let c=0;c<iw;c++){const k=cols[c],i=r*iw+c,lb=cls(k.x,y,k.g);lab[i]=lb;val[i]=echo(lb,k.x,y,k.z,k.g,an);}}
+  // 筋膜（組織の境界）を明るく
+  const kk=Math.max(1,Math.round(0.03*ppc)),fb=0.75*(0.35+0.65*an),soft=l=>l>=2&&l<=6;
+  for(let r=kk;r<ih-kk;r++)for(let c=kk;c<iw-kk;c++){const i=r*iw+c,lb=lab[i];if(!soft(lb))continue;
+    const a=lab[i-kk*iw],b=lab[i+kk*iw],d=lab[i-kk],e=lab[i+kk];
+    if((a!==lb&&soft(a))||(b!==lb&&soft(b))||(d!==lb&&soft(d))||(e!==lb&&soft(e)))val[i]=Math.max(val[i],fb);}
+  // スペックル・減衰・ゲイン
+  const img=ctx.createImageData(iw,ih),px=img.data,cnt=Array(9).fill(0),sx=Array(9).fill(0),sy=Array(9).fill(0);
+  for(let r=0;r<ih;r++){const y=(r+0.5)/ppc,att=Math.exp(-0.1*y)*S.gain*1.3;
+    for(let c=0;c<iw;c++){const k=cols[c],i=r*iw+c,lb=lab[i];
+      const sp=vn(k.lat*26+k.el*9.7,y*60,21)*0.7+vn(k.lat*55+k.el*5.3,y*120,22)*0.3;
+      const I=val[i]*(0.2+1.6*sp*sp)*att,v=255*Math.pow(I>1?1:I,0.8),j=i*4;
+      px[j]=px[j+1]=px[j+2]=v;px[j+3]=255;cnt[lb]++;sx[lb]+=c;sy[lb]+=r;}}
+  finish(lab,img,iw,ih,ppc,cnt,sx,sy);
+}
+
+/* ---- 肩（模擬画像）----
+   標準的な6つの走査を、それぞれ2次元の断面として作る。
+   X: 画面の横方向（cm、画面中央が0、+ が画面の右）, y: 皮膚からの深さ（cm） */
+const SNAMES=['','皮膚','皮下脂肪','三角筋','滑液包','上腕二頭筋長頭腱','棘上筋腱','肩甲下筋腱','棘下筋腱','上腕骨（表面）','音響陰影','硝子軟骨','肩峰','関節窩','関節唇','棘下筋','大結節','小結節','結節間溝','軟部組織'];
+const BONE=new Set([9,12,13,16,17,18]),TEND=new Set([5,6,7,8]),sq=v=>v*v;
+const top3=y=>y<0.12?1:y<0.42?2:0;          // 皮膚・皮下脂肪
+const bone=(y,b,l)=>y<b+0.1?l:10;           // 骨の表面とその下の音響陰影
+// A 上腕二頭筋長頭腱・短軸：大結節と小結節の間の結節間溝に腱がある
+function bsA(X){let b=1.55+0.04*sq(Math.max(0,-X-0.6));if(Math.abs(X)<0.6)b+=0.225*(1+Math.cos(Math.PI*X/0.6));
+  if(X>0.6){b-=0.08*Math.max(0,Math.exp(-sq((X-0.95)/0.3))-0.256)/0.744;if(X>1.3)b+=0.9*Math.pow(X-1.3,1.3);}return b;}
+function clsA(X,y){const s=top3(y);if(s)return s;const b=bsA(X);
+  if(y>=b)return bone(y,b,X<-0.6?16:X>0.6?17:18);
+  if(Math.abs(X)<0.62){const ex=X/0.38,ey=(y-1.74)/0.23;if(ex*ex+ey*ey<1)return 5;if(y>=1.53)return 19;}
+  return 3;}
+// B 上腕二頭筋長頭腱・長軸
+const bsB=X=>1.85+0.08*X;
+function clsB(X,y){const s=top3(y);if(s)return s;const b=bsB(X);
+  if(y>=b)return bone(y,b,9);if(y>=b-0.06)return 19;if(y>=b-0.44)return 5;return 3;}
+// C 肩甲下筋腱・長軸（外旋位）：小結節に付着。外側に結節間溝
+function bsC(X){if(X>-1)return 1.85+0.06*sq(X-0.4);const P=1.9676;   // X=-1 でつながる高さ
+  if(Math.abs(X+2)<0.35)return P+0.2*(1+Math.cos(Math.PI*(X+2)/0.35));return X<-2.35?P+0.03*(-2.35-X):P;}
+function clsC(X,y){const s=top3(y);if(s)return s;const b=bsC(X);
+  if(y>=b)return bone(y,b,X>-1?9:X>-1.65?17:Math.abs(X+2)<0.35?18:16);
+  const cart=0.1*clamp((X+1)/0.4,0,1);if(y>=b-cart&&cart>0.02)return 11;
+  if(Math.abs(X+2)<0.37){const ex=(X+2)/0.3,ey=(y-2.15)/0.2;if(ex*ex+ey*ey<1)return 5;if(y>=1.97)return 19;}
+  // 腱は小結節に向かって細くなって付着する
+  if(X>-1.75){const th=0.6*Math.pow(clamp((X+1.75)/1.6,0,1),0.55),t=b-cart-th;if(y>=t)return 7;if(y>=t-0.05)return 4;}
+  return 3;}
+// D 棘上筋腱・長軸：肩峰の下から出て、大結節にくちばし状に付着
+function bsD(X){return X<0.8?2.0+0.09*sq(X+0.3):2.109+0.38*(X-0.8)+(X>2?0.5*(X-2):0);}
+const acrD=X=>0.75+0.15*(-1.9-X);
+function clsD(X,y){const s=top3(y);if(s)return s;
+  if(X<-1.9&&y>=acrD(X))return bone(y,acrD(X),12);
+  const b=bsD(X);if(y>=b)return bone(y,b,X<0.75?9:16);
+  const cart=0.1*clamp((0.9-X)/0.4,0,1);if(y>=b-cart&&cart>0.02)return 11;
+  const th=X<0.8?0.6:X<1.9?0.6*(1-Math.pow((X-0.8)/1.1,1.5)):0,t=b-cart-th;
+  if(th>0&&y>=t)return 6;if(X<2.2&&y>=t-0.05)return 4;return 3;}
+// E 棘上筋腱・短軸：骨頭を覆うアーチ。前方に腱板疎部の上腕二頭筋長頭腱
+const bsE=X=>2.0+0.07*X*X;
+function clsE(X,y){const s=top3(y);if(s)return s;const b=bsE(X);
+  if(y>=b)return bone(y,b,9);if(y>=b-0.1)return 11;
+  const bot=b-0.1,t=bot-0.6;
+  if(X>-1.95&&X<-1.15&&y>=t){const ex=(X+1.55)/0.3,ey=(y-(bot-0.27))/0.2,q=ex*ex+ey*ey;if(q<1)return 5;if(q<1.35)return 19;}
+  if(y>=t)return X<=-1.95?7:X<2.6?6:8;if(y>=t-0.05)return 4;return 3;}
+// F 棘下筋・長軸（後方）：外側に上腕骨頭、内側に関節窩と後方関節唇
+const dBF=X=>1.5+0.35*Math.max(0,-X),bsF=X=>2.7+0.12*sq(X+0.6),glF=X=>3.0+0.2*(X-1.1);
+const LABR=[[0.88,2.93],[1.55,2.55],[1.55,3.09]];
+function inTri(x,y,a,b,c){const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]),
+  l1=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d,l2=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d;return l1>=0&&l2>=0&&l1+l2<=1;}
+function clsF(X,y){const s=top3(y);if(s)return s;if(y<dBF(X))return 3;
+  if(X<0.95){const b=bsF(X);if(y>=b)return bone(y,b,X<-1.7?16:9);if(y>=b-0.1)return 11;
+    // 腱は骨頭に沿った深い層。内側ほど薄くなり、筋に移る
+    const th=0.55*clamp((0.6-X)/1.4,0,1);if(th>0.02&&y>=b-0.1-th)return 8;}
+  else if(X>=1.1){const g=glF(X);if(y>=g)return bone(y,g,13);}
+  else if(y>=2.98)return 10;
+  if(inTri(X,y,LABR[0],LABR[1],LABR[2]))return 14;
+  return 15;}
+// pos: [図（a 前 / p 後）, 中心x, 中心y, 回転角, 画面左端の側（-1 / +1）]
+const VIEWS=[
+  {name:'上腕二頭筋長頭腱（短軸）',sides:['外側（大結節）','内側（小結節）'],cls:clsA,bs:bsA,lax:0,depth:3,pair:1,pos:['a',104,160,0,-1],
+   post:'肩は中間位、肘を90°曲げて手のひらを上に向ける',
+   tips:['結節間溝（大結節と小結節の間のくぼみ）の中にある白い楕円形が、上腕二頭筋長頭腱です。','プローブを左右にずらして、大結節と小結節の形の違いを確かめましょう。']},
+  {name:'上腕二頭筋長頭腱（長軸）',sides:['近位（頭側）','遠位'],cls:clsB,bs:bsB,lax:1,depth:3,pair:0,pos:['a',104,168,90,-1],
+   post:'短軸で腱を画面の中央に置いてから、プローブを90°回す',
+   tips:['長軸では、腱が細い白い線の束（線維状のパターン）として見えます。','腱と骨が平行に見えるように、プローブの向きを合わせます。']},
+  {name:'肩甲下筋腱（長軸）',sides:['外側（小結節）','内側'],cls:clsC,bs:bsC,lax:1,depth:3,pos:['a',122,128,0,-1],
+   post:'肘を体につけたまま、肩を外旋させる',
+   tips:['肩を外旋させると肩甲下筋腱が前に出てきて、小結節に付着する様子が長軸で見えます。','腱の中に白い帯と黒い帯が交互に見えるのは、腱と筋が混ざった構造（多羽状）のためです。','プローブを外側（画面左）にずらすと、結節間溝と上腕二頭筋長頭腱が見えます。']},
+  {name:'棘上筋腱（長軸）',sides:['近位（肩峰側）','遠位（大結節）'],cls:clsD,bs:bsD,lax:1,depth:3,pair:4,pos:['a',80,108,-55,1],
+   post:'手の甲を腰（ズボンの後ろポケット）に当てる姿勢（modified Crass 肢位）',
+   tips:['棘上筋腱は、大結節に向かってくちばしのように細くなって付着します。','腱の上の黒い細い線が滑液包（肩峰下・三角筋下滑液包）、腱の下の黒い層が上腕骨頭の硝子軟骨です。','近位（画面左）にずらすと、肩峰が白い線と黒い影として現れ、その下の腱は見えなくなります。','付着部の近くは骨の面が傾いているため、異方性で暗く見えやすい場所です。']},
+  {name:'棘上筋腱（短軸）',sides:['前方','後方'],cls:clsE,bs:bsE,lax:0,depth:3,pair:3,pos:['a',80,108,35,-1],
+   post:'長軸と同じ姿勢のまま、プローブを90°回す',
+   tips:['短軸では、棘上筋腱が上腕骨頭を覆う厚さの均一なアーチ（タイヤのような形）に見えます。','前方（画面左）の腱板疎部に、上腕二頭筋長頭腱の断面が見えます。','後方（画面右）は棘下筋腱に続きます。境目ははっきりとは見えません。']},
+  {name:'棘下筋（長軸・後方）',sides:['外側（上腕骨頭）','内側（関節窩）'],cls:clsF,bs:bsF,lax:1,depth:4,pos:['p',232,440,0,1],
+   post:'座って、手を反対側の肩に置く',
+   tips:['肩甲棘の下にプローブを当てると、棘下筋が上腕骨頭の後ろ（大結節）に付着する様子が見えます。','内側には関節窩と、白い三角形の後方関節唇が見えます。','表層の厚い筋は三角筋（後部）です。']},
+];
+function shEcho(lb,X,y,V,anT,anM){
+  switch(lb){
+    case 1:return 0.55+0.3*vn(X*9,y*30,3);
+    case 2:{const F=y*7+1.5*vn(X*0.9+11,3.3,5),f=F-Math.floor(F),s=Math.abs(f-0.5)*2;return 0.13+0.06*vn(X*4,y*4,8)+(s>0.86?0.6*(s-0.86)/0.14:0);}
+    case 4:case 11:return 0.03;
+    case 10:return 0.02+0.03*vn(X*6,y*6,9);
+    case 12:return 0.9;
+    case 13:return 0.8;
+    case 14:return (0.5+0.2*vn(X*12,y*12,13))*(0.6+0.4*anM);
+    case 19:return 0.16+0.12*vn(X*8,y*8,14);
+  }
+  if(BONE.has(lb)){const sl=(V.bs(X+0.05)-V.bs(X-0.05))/0.1;return 0.95/Math.sqrt(1+3*sl*sl);}
+  if(TEND.has(lb)){
+    const d=V.bs(X)-y;   // 骨からの距離。長軸では線維を骨の形に沿わせる
+    const n=V.lax?vn(X*1.4+lb*5,d*26,15+lb):vn(X*20+lb*5,y*20,15+lb);
+    let e=(0.32+0.6*n)*anT*(lb===5&&!V.lax?1.3:1);   // 短軸の上腕二頭筋長頭腱は周りより白い楕円
+    if(lb===7&&X>0.4)e*=0.55+0.45*Math.abs(Math.sin(d*9));   // 多羽状：白と黒の帯
+    return e;}
+  // 筋（三角筋・棘下筋）
+  const th=0.25,b=y*Math.cos(th)-X*Math.sin(th),n=vn(X*2.5+lb*7,b*12,7)*0.65+vn(X*6+lb,b*24,8)*0.35;
+  return 0.16+0.8*(n>0.6?(n-0.6)/0.4:0)*anM;
+}
+function renderShoulder(){
+  const V=VIEWS[S.view],ppc=Math.min((H-50)/S.depth,(W-100)/FOOT),iw=Math.round(FOOT*ppc),ih=Math.round(S.depth*ppc),N=iw*ih;
+  const lab=new Uint8Array(N),val=new Float32Array(N),anM=0.15+0.85*Math.exp(-((S.tilt/9)**2)),Xs=[],anT=[];
+  for(let c=0;c<iw;c++){const X=(c+0.5)/ppc-FOOT/2+S.du;Xs.push(X);
+    // 腱の異方性：プローブの傾き＋（長軸では）骨・腱の面の傾き
+    const sl=V.lax?Math.atan((V.bs(X+0.3)-V.bs(X-0.3))/0.6)*57.3:0;anT.push(0.12+0.88*Math.exp(-(((S.tilt+sl)/11)**2)));}
+  for(let r=0;r<ih;r++){const y=(r+0.5)/ppc;for(let c=0;c<iw;c++){const i=r*iw+c,X=Xs[c],lb=V.cls(X,y);lab[i]=lb;val[i]=shEcho(lb,X,y,V,anT[c],anM);}}
+  // 組織の境界を明るく（滑液包・軟骨そのものは黒いまま）
+  const kk=Math.max(1,Math.round(0.03*ppc)),fb=0.7*(0.35+0.65*anM),recv=new Set([2,3,5,6,7,8,15,19]),nb=new Set([2,3,4,5,6,7,8,11,15,19]);
+  for(let r=kk;r<ih-kk;r++)for(let c=kk;c<iw-kk;c++){const i=r*iw+c,lb=lab[i];if(!recv.has(lb))continue;
+    const a=lab[i-kk*iw],b=lab[i+kk*iw],d=lab[i-kk],e=lab[i+kk];
+    if((a!==lb&&nb.has(a))||(b!==lb&&nb.has(b))||(d!==lb&&nb.has(d))||(e!==lb&&nb.has(e)))val[i]=Math.max(val[i],fb);}
+  const img=ctx.createImageData(iw,ih),px=img.data,cnt=Array(20).fill(0),sx=Array(20).fill(0),sy=Array(20).fill(0);
+  for(let r=0;r<ih;r++){const y=(r+0.5)/ppc,att=Math.exp(-0.12*y)*S.gain*1.3;
+    for(let c=0;c<iw;c++){const i=r*iw+c,lb=lab[i],X=Xs[c];
+      const sp=vn(X*26+S.view*9.7,y*60,21)*0.7+vn(X*55+S.view*5.3,y*120,22)*0.3;
+      const I=val[i]*(0.2+1.6*sp*sp)*att,v=255*Math.pow(I>1?1:I,0.8),j=i*4;
+      px[j]=px[j+1]=px[j+2]=v;px[j+3]=255;cnt[lb]++;sx[lb]+=c;sy[lb]+=r;}}
+  finish(lab,img,iw,ih,ppc,cnt,sx,sy);R.view=V;
+}
+const nm=()=>S.region==='shoulder'?SNAMES:NAMES;
+
+function draw(){
+  if(!R)return;const {iw,ih,ppc,ox,oy}=R;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const showL=S.labels&&S.mode!=='quiz';
+  ctx.putImageData(showL&&R.imgL?R.imgL:R.img,ox,oy);
+  ctx.font='13px "Noto Sans JP",sans-serif';ctx.textBaseline='middle';
+  if(R.real){ctx.fillStyle='#a3b5ba';ctx.textAlign='left';ctx.fillText('実画像 CSA'+R.real.level+'（左右の向きは不明）',ox,oy-15);}
+  else{
+    const [lt,rt]=R.view?R.view.sides:S.axis==='short'?['外側','内側']:['近位（股関節側）','遠位（膝側）'];
+    ctx.fillStyle='#a3b5ba';ctx.textAlign='left';ctx.fillText(lt,ox+14,oy-15);ctx.textAlign='right';ctx.fillText(rt,ox+iw,oy-15);
+    ctx.fillStyle=MK;ctx.beginPath();ctx.arc(ox+5,oy-15,4,0,7);ctx.fill();
+  }
+  // 深さの目盛り
+  ctx.strokeStyle='#a3b5ba';ctx.fillStyle='#a3b5ba';ctx.textAlign='left';ctx.lineWidth=1;
+  const gx=ox+iw+8;
+  for(let d=0;d<=S.depth+1e-6;d+=0.5){const y=Math.round(oy+d*ppc)+0.5;ctx.beginPath();ctx.moveTo(gx,y);ctx.lineTo(gx+(d%1?4:8),y);ctx.stroke();if(!(d%1)&&d>0)ctx.fillText(d+'cm',gx+11,y);}
+  const fy=oy+S.depth*0.45*ppc;ctx.fillStyle=ACC;ctx.beginPath();ctx.moveTo(gx-2,fy);ctx.lineTo(gx-8,fy-5);ctx.lineTo(gx-8,fy+5);ctx.fill();
+  // 名称
+  if(showL){
+    ctx.font='600 14px "Noto Sans JP",sans-serif';ctx.textAlign='left';ctx.lineJoin='round';
+    const boxes=[],NM=nm();
+    for(let l=1;l<R.cnt.length;l++){const a=R.anc[l];if(!a||R.cnt[l]<R.N*0.004||NM[l]==='軟部組織')continue;
+      const x=ox+a[0],ay=oy+a[1],tw=ctx.measureText(NM[l]).width,tx=Math.min(x+7,ox+iw-tw-4);let y=clamp(ay,oy+9,oy+ih-9);
+      for(let k=0;k<6&&boxes.some(b=>Math.abs(b[1]-y)<17&&tx<b[0]+b[2]&&b[0]<tx+tw);k++)y=clamp(y+17,oy+9,oy+ih-9);
+      boxes.push([tx,y,tw]);
+      // 点は構造の位置に置き、文字をずらしたときは線でつなぐ
+      if(Math.abs(y-ay)>4){ctx.strokeStyle=ACC;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,ay);ctx.lineTo(tx-2,y);ctx.stroke();}
+      ctx.fillStyle=ACC;ctx.beginPath();ctx.arc(x,ay,3,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=4;ctx.strokeText(NM[l],tx,y);ctx.fillStyle='#fff';ctx.fillText(NM[l],tx,y);}
+  }
+  // 計測
+  if(S.mode==='measure'){
+    const pts=S.meas.slice();if(pts.length===1&&S.hover)pts.push(S.hover);
+    const P=pts.map(p=>[ox+p[0]*ppc,oy+p[1]*ppc]);
+    ctx.strokeStyle='#ffe066';ctx.lineWidth=1.5;
+    P.forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x+6,y);ctx.moveTo(x,y-6);ctx.lineTo(x,y+6);ctx.stroke();});
+    if(P.length===2){ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);ctx.lineTo(P[1][0],P[1][1]);ctx.stroke();ctx.setLineDash([]);
+      const d=Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]),t=d.toFixed(2)+' cm';
+      ctx.font='600 15px "Noto Sans JP",sans-serif';ctx.textAlign='left';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.85)';
+      const mx=Math.min((P[0][0]+P[1][0])/2+10,ox+iw-70),my=(P[0][1]+P[1][1])/2;ctx.strokeText(t,mx,my);ctx.fillStyle='#ffe066';ctx.fillText(t,mx,my);}
+  }
+  // クイズの答え
+  if(S.mode==='quiz'&&S.q&&S.q.fb){const f=S.q.fb,x=ox+f.u*ppc,y=oy+f.v*ppc;ctx.lineWidth=3;ctx.strokeStyle=f.ok?'#7ee2a8':MK;ctx.beginPath();
+    if(f.ok)ctx.arc(x,y,12,0,7);else{ctx.moveTo(x-9,y-9);ctx.lineTo(x+9,y+9);ctx.moveTo(x+9,y-9);ctx.lineTo(x-9,y+9);}ctx.stroke();}
+}
+
+/* ---- クイズ ---- */
+const QL=[2,3,4,5,6,7,8],QS=[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
+function pickQ(){if(S.need){S.need=false;render();}   // 出題は最新の画像から
+  const q=S.q,sh=S.region==='shoulder',L=sh?QS:QL,vis=L.filter(l=>R.cnt[l]>R.N*(sh?0.008:0.015)&&l!==q.t);
+  q.t=vis.length?vis[Math.floor(Math.random()*vis.length)]:L.find(l=>R.cnt[l]>0);q.tried=false;q.fb=null;q.msg='';bar();}
+function near(c,r,t,rad){for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){const rr=Math.floor(r)+dr,cc=Math.floor(c)+dc;
+  if(rr>=0&&cc>=0&&rr<R.ih&&cc<R.iw&&dr*dr+dc*dc<=rad*rad&&R.lab[rr*R.iw+cc]===t)return true;}return false;}
+function answer(c,r){const q=S.q,l=R.lab[Math.floor(r)*R.iw+Math.floor(c)],ok=l===q.t||near(c,r,q.t,7);
+  q.fb={u:c/R.ppc,v:r/R.ppc,ok};if(!q.tried){q.n++;if(ok)q.ok++;}q.tried=true;
+  q.msg=ok?'<span class="ok">正解！</span>':'<span class="ng">ちがいます。そこは「'+nm()[l]+'」です。</span>';
+  bar();draw();if(ok)setTimeout(()=>{if(S.mode==='quiz'&&S.q===q)nextQ();},1100);}
+// 次の問題。実画像では、別の高さの画像に移り、大腿直筋が画面に入る位置にプローブを置く
+function nextQ(){
+  if(S.src==='real'&&RI.length){const e=RI[Math.floor(Math.random()*RI.length)];S.z=lvZ(e.level);
+    S.x=clamp(sToX(e,(e.rfS==null?realLen(e)/2:e.rfS)+(Math.random()*2-1)*0.8),-4.5,5.5);changed();render();}
+  pickQ();draw();}
+function bar(){const b=$('bar');
+  const sh=S.region==='shoulder';
+  if(S.mode==='quiz'){const q=S.q;b.innerHTML='<b>「'+nm()[q.t]+'」をクリック</b>'+q.msg+'<span>正解 '+q.ok+' / '+q.n+'</span><button id="qNext">別の問題</button>';
+    $('qNext').onclick=nextQ;}
+  else if(S.mode==='measure')b.innerHTML='<span>画像上で2点をクリックすると距離を測れます（例：'+(sh?'棘上筋腱':'大腿直筋')+'の厚さ）。</span>'+(S.meas.length?'<button id="mClr">消す</button>':'');
+  else if(sh)b.innerHTML='<span><b>肢位</b>：'+VIEWS[S.view].post+'</span>';
+  else if(S.src==='real')b.innerHTML='<span>実画像の出典：<a href="https://data.mendeley.com/datasets/cjztczmd4w">DeepACSA</a>（Ritsche P., Mendeley Data, 2022, CC BY 4.0）。水色の線は専門家による大腿直筋の輪郭です。</span>';
+  else b.innerHTML='<span>名称の表示を切り替えたり、プローブを動かして筋の形の変化を見てみましょう。</span>';
+  const m=$('mClr');if(m)m.onclick=()=>{S.meas=[];S.hover=null;bar();draw();};}
+
+function toImg(e){const b=cv.getBoundingClientRect();return {c:(e.clientX-b.left)*W/b.width-R.ox,r:(e.clientY-b.top)*H/b.height-R.oy};}
+cv.addEventListener('pointerdown',e=>{if(!R)return;const {c,r}=toImg(e);if(c<0||r<0||c>=R.iw||r>=R.ih)return;
+  if(S.mode==='measure'){const p=[c/R.ppc,r/R.ppc];if(S.meas.length===1)S.meas.push(p);else S.meas=[p];S.hover=null;bar();draw();}
+  else if(S.mode==='quiz')answer(c,r);});
+cv.addEventListener('pointermove',e=>{if(!R||S.mode!=='measure'||S.meas.length!==1)return;const {c,r}=toImg(e);S.hover=[clamp(c,0,R.iw)/R.ppc,clamp(r,0,R.ih)/R.ppc];draw();});
+
+/* ---- 太ももの図 ---- */
+const svg=$('leg'),SX=12,SZ=15,X0=170,Z0=34,sx=x=>X0-x*SX,sz=z=>Z0+z*SZ,f1=v=>v.toFixed(1);
+const latE=z=>z<=31?lerp(10,6.6,z/31)+0.7*Math.sin(Math.PI*clamp(z/31,0,1)):lerp(6.6,5.6,(z-31)/6);
+const medE=z=>z<=31?lerp(8.4,6,z/31):lerp(6,5.4,(z-31)/6);
+function legSVG(){
+  const L=[],M=[];for(let z=-3;z<=38;z++){L.push(f1(sx(latE(z)))+','+f1(sz(z)));M.unshift(f1(sx(-medE(z)))+','+f1(sz(z)));}
+  const rfL=[],rfM=[];for(let z=1;z<=29;z++){const g=geom(z,0),w=g.rfW/2*clamp((z+1)/7,0.3,1)*(z>26?lerp(1,0.5,(z-26)/3):1);rfL.push(f1(sx(g.rfCx+w))+','+f1(sz(z)));rfM.unshift(f1(sx(g.rfCx-w))+','+f1(sz(z)));}
+  const vmO=[],vmI=[];for(let z=14;z<=31;z++){const k=(z-14)/17;vmO.push(f1(sx(-medE(z)+0.5))+','+f1(sz(z)));vmI.unshift(f1(sx(lerp(-medE(z)+1.2,-1.3,Math.pow(k,0.7))))+','+f1(sz(z)));}
+  const vlO=[],vlI=[];for(let z=3;z<=29;z++){const g=geom(z,0);vlO.push(f1(sx(latE(z)-0.5))+','+f1(sz(z)));vlI.unshift(f1(sx(g.rfCx+g.rfW/2+0.3))+','+f1(sz(z)));}
+  const txt=(x,y,s,a)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" class="t">'+s+'</text>';
+  svg.innerHTML='<defs><linearGradient id="sk" x1="0" x2="1"><stop offset="0" stop-color="#b98a6c"/><stop offset=".35" stop-color="#e6c2a4"/><stop offset=".7" stop-color="#e0b999"/><stop offset="1" stop-color="#b38368"/></linearGradient></defs>'+
+  '<style>.t{font:13px "Noto Sans JP",sans-serif;fill:#3b2a22}.o{font:13px "Noto Sans JP",sans-serif;fill:#a3b5ba}.mu{fill:rgba(170,70,60,.16);stroke:rgba(120,50,40,.45);stroke-width:1.2}</style>'+
+  '<polygon points="'+L.concat(M).join(' ')+'" fill="url(#sk)"/>'+
+  '<polygon class="mu" points="'+vlO.concat(vlI).join(' ')+'"/>'+
+  '<polygon class="mu" points="'+vmO.concat(vmI).join(' ')+'"/>'+
+  '<polygon class="mu" points="'+rfL.concat(rfM).join(' ')+'"/>'+
+  '<ellipse cx="'+sx(-0.2)+'" cy="'+sz(33.4)+'" rx="27" ry="34" fill="#ecccb0" stroke="rgba(120,70,50,.5)"/>'+
+  txt(sx(0.1),sz(8),'大腿直筋')+txt(sx(5.8),sz(17),'外側広筋')+txt(sx(-4.4),sz(27),'内側広筋')+txt(sx(-0.2),sz(33.6),'膝蓋骨')+
+  '<text x="10" y="20" class="o">↑ 股関節側</text><text x="10" y="578" class="o">外側</text><text x="330" y="578" text-anchor="end" class="o">内側</text>'+
+  '<g id="lvG" style="display:none">'+RI.map(e=>{const z=lvZ(e.level),y=f1(sz(z));
+    return '<line id="lv'+e.level+'" x1="'+f1(sx(latE(z)))+'" x2="'+f1(sx(-medE(z)))+'" y1="'+y+'" y2="'+y+'" stroke="'+ACC+'" stroke-width="1.5" stroke-dasharray="4 4"/>'+
+    '<text x="336" y="'+f1(sz(z)+4)+'" text-anchor="end" class="o">'+e.level+'%</text>';}).join('')+'</g>'+
+  '<g id="probe"><rect id="pr" rx="4" fill="#2a3135" stroke="'+ACC+'" stroke-width="2"/><circle id="pm" r="3.5" fill="'+MK+'"/></g>';
+}
+/* ---- 肩の図（上：前から、下：後ろから。どちらも右肩）---- */
+const SKD='<defs><linearGradient id="sk" x1="0" x2="1"><stop offset="0" stop-color="#b98a6c"/><stop offset=".35" stop-color="#e6c2a4"/><stop offset=".7" stop-color="#e0b999"/><stop offset="1" stop-color="#b38368"/></linearGradient></defs>'+
+  '<style>.t{font:13px "Noto Sans JP",sans-serif;fill:#3b2a22}.o{font:13px "Noto Sans JP",sans-serif;fill:#a3b5ba}.mu{fill:rgba(170,70,60,.16);stroke:rgba(120,50,40,.45);stroke-width:1.2}.bn{fill:#f4ece2}.dl{fill:none;stroke:rgba(90,50,30,.55);stroke-dasharray:4 3}</style>';
+function shSVG(){
+  const t=(x,y,s,a,c)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" class="'+(c||'t')+'">'+s+'</text>';
+  svg.innerHTML=SKD+t(10,20,'前から見た右肩','start','o')+
+  '<path d="M340,30 L300,30 C292,55 270,66 200,72 C140,76 100,70 72,92 C52,108 44,140 46,175 L52,300 L128,300 L130,200 C134,178 150,168 165,180 L165,300 L340,300 Z" fill="url(#sk)"/>'+
+  '<path class="mu" d="M122,76 C72,80 44,118 48,168 C52,200 68,224 88,238 C102,212 114,168 120,120 Z"/>'+
+  '<path d="M300,96 C250,88 180,92 122,78" stroke="#f4ece2" stroke-width="7" stroke-linecap="round" fill="none"/>'+
+  '<ellipse class="bn" cx="100" cy="80" rx="22" ry="8"/><circle class="bn" cx="142" cy="106" r="6"/>'+
+  '<circle class="dl" cx="92" cy="120" r="32"/><line class="dl" x1="104" y1="112" x2="104" y2="210"/>'+
+  t(220,86,'鎖骨')+t(100,62,'肩峰','middle','o')+t(152,124,'烏口突起','start')+t(72,262,'三角筋')+t(100,226,'結節間溝','end')+
+  '<line x1="0" y1="306" x2="340" y2="306" stroke="#27373c"/>'+t(10,330,'後ろから見た右肩','start','o')+
+  '<path d="M0,350 L40,350 C48,372 70,382 140,388 C200,392 240,386 268,408 C288,424 296,456 294,490 L288,590 L212,590 L210,520 C206,500 190,494 176,505 L176,590 L0,590 Z" fill="url(#sk)"/>'+
+  '<polygon points="90,400 222,406 122,540" fill="rgba(244,236,226,.5)" stroke="rgba(90,50,30,.4)"/>'+
+  '<path d="M92,420 C150,410 210,404 262,402" stroke="#f4ece2" stroke-width="7" stroke-linecap="round" fill="none"/>'+
+  '<ellipse class="bn" cx="266" cy="402" rx="18" ry="7"/><circle class="dl" cx="252" cy="438" r="30"/>'+
+  t(160,398,'肩甲棘')+t(140,472,'棘下筋')+t(330,392,'肩峰','end','o')+
+  '<g id="probe"><rect id="pr" rx="4" fill="#2a3135" stroke="'+ACC+'" stroke-width="2"/><circle id="pm" r="3.5" fill="'+MK+'"/></g>';
+}
+function drawProbe(){
+  const pr=$('pr'),pm=$('pm');
+  if(S.region==='shoulder'){
+    const p=VIEWS[S.view].pos,a=p[3]*Math.PI/180,dir=-p[4],w=FOOT*SX,h=14,cs=Math.cos(a),sn=Math.sin(a);
+    const cx=p[1]+dir*S.du*SX*cs,cy=p[2]+dir*S.du*SX*sn;
+    pr.setAttribute('x',cx-w/2);pr.setAttribute('y',cy-h/2);pr.setAttribute('width',w);pr.setAttribute('height',h);
+    pr.setAttribute('transform','rotate('+p[3]+' '+cx+' '+cy+')');
+    pm.setAttribute('cx',cx+p[4]*(w/2-6)*cs);pm.setAttribute('cy',cy+p[4]*(w/2-6)*sn);pm.style.display='';
+    return;
+  }
+  pr.removeAttribute('transform');
+  const cx=sx(S.x),cy=sz(S.z),sh=S.axis==='short',w=sh?FOOT*SX:14,h=sh?14:FOOT*SZ;
+  pr.setAttribute('x',cx-w/2);pr.setAttribute('y',cy-h/2);pr.setAttribute('width',w);pr.setAttribute('height',h);
+  pm.setAttribute('cx',sh?cx-w/2+6:cx);pm.setAttribute('cy',sh?cy:cy-h/2+6);
+  const real=S.src==='real'&&RI.length,lv=real?RI[realIdx()].level:0;
+  $('lvG').style.display=real?'':'none';pm.style.display=real?'none':'';
+  RI.forEach(e=>$('lv'+e.level).setAttribute('stroke-width',e.level===lv?4:1.5));
+}
+let drag=false;
+function setDu(v){S.du=clamp(Math.round(v*10)/10,-1.5,1.5);$('slide').value=S.du;$('oSlide').textContent=S.du.toFixed(1)+'cm';changed();}
+function fromPt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());
+  if(S.region==='shoulder'){const v=VIEWS[S.view].pos,a=v[3]*Math.PI/180;setDu(-v[4]*((q.x-v[1])*Math.cos(a)+(q.y-v[2])*Math.sin(a))/SX);return;}
+  S.x=clamp((X0-q.x)/SX,-4.5,5.5);S.z=clamp((q.y-Z0)/SZ,3,27);changed();}
+svg.addEventListener('pointerdown',e=>{drag=true;svg.setPointerCapture(e.pointerId);fromPt(e);});
+svg.addEventListener('pointermove',e=>{if(drag)fromPt(e);});
+svg.addEventListener('pointerup',()=>{drag=false;});
+svg.addEventListener('pointercancel',()=>{drag=false;});
+svg.addEventListener('keydown',e=>{
+  if(S.region==='shoulder'){const k={ArrowLeft:-0.1,ArrowRight:0.1}[e.key];if(k){e.preventDefault();setDu(S.du+k);}return;}
+  const d={ArrowLeft:[0.2,0],ArrowRight:[-0.2,0],ArrowUp:[0,-0.2],ArrowDown:[0,0.2]}[e.key];
+  if(d){e.preventDefault();S.x=clamp(S.x+d[0],-4.5,5.5);S.z=clamp(S.z+d[1],3,27);changed();}});
+document.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&e.target.tagName!=='INPUT'){
+  if(S.region==='shoulder'){const p=VIEWS[S.view].pair;if(p!=null)setView(p);}else setAxis(S.axis==='short'?'long':'short');}});
+
+/* ---- 操作パネル ---- */
+function press(ids,on){ids.forEach(id=>$(id).setAttribute('aria-pressed',id===on));}
+function setSrc(s){
+  const real=s==='real';S.src=s;press(['srcSim','srcReal'],real?'srcReal':'srcSim');
+  if(real&&S.axis!=='short')setAxis('short');
+  if(real&&S.conGoal)$('con').click();
+  ['axL','tilt','con'].forEach(id=>{$(id).disabled=real;});
+  if(S.mode==='quiz')$('mV').click();
+  S.meas=[];S.hover=null;bar();changed();
+}
+$('srcSim').onclick=()=>setSrc('sim');$('srcReal').onclick=()=>setSrc('real');
+if(!RI.length){$('srcReal').disabled=true;$('srcReal').title='real_data.js が見つかりません';}
+function setAxis(a){if(a==='long'&&S.src==='real')return;S.axis=a;S.meas=[];S.hover=null;press(['axS','axL'],a==='short'?'axS':'axL');if(S.mode==='measure')bar();changed();}
+$('axS').onclick=()=>setAxis('short');$('axL').onclick=()=>setAxis('long');
+// 部位と肩の走査
+$('views').innerHTML=VIEWS.map((v,i)=>'<button data-i="'+i+'" aria-pressed="false">'+v.name+'</button>').join('');
+$('views').onclick=e=>{const b=e.target.closest('button');if(b)setView(+b.dataset.i);};
+$('slide').oninput=e=>setDu(+e.target.value);
+function setView(i){S.view=i;S.du=0;$('slide').value=0;$('oSlide').textContent='0.0cm';
+  const V=VIEWS[i];S.depth=V.depth;$('depth').value=V.depth;$('oDepth').textContent=V.depth.toFixed(1)+'cm';
+  [...$('views').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  S.meas=[];S.hover=null;bar();changed();}
+function setRegion(r){
+  const sh=r==='shoulder';S.region=r;press(['rgT','rgS'],sh?'rgS':'rgT');
+  $('thighCtl').hidden=sh;$('shCtl').hidden=!sh;$('con').hidden=sh;
+  if(sh&&S.conGoal)$('con').click();
+  if(S.mode==='quiz')$('mV').click();
+  S.meas=[];S.hover=null;
+  svg.setAttribute('aria-label',sh?'右肩（前から・後ろから見た図）。ドラッグまたは左右の矢印キーでプローブをずらす':'右の太もも（前から見た図）。ドラッグまたは矢印キーでプローブを動かす');
+  if(sh){shSVG();$('tilt').disabled=false;setView(S.view);}
+  else{legSVG();S.depth=5;$('depth').value=5;$('oDepth').textContent='5.0cm';setSrc(S.src);}
+}
+$('rgT').onclick=()=>setRegion('thigh');$('rgS').onclick=()=>setRegion('shoulder');
+[['pP',7],['pM',14],['pD',22]].forEach(([id,z])=>$(id).onclick=()=>{S.z=z;S.x=0.4;changed();});
+const MODES={mV:'view',mM:'measure',mQ:'quiz'};
+Object.keys(MODES).forEach(id=>$(id).onclick=()=>{press(Object.keys(MODES),id);S.mode=MODES[id];S.meas=[];S.hover=null;
+  if(S.mode==='quiz'){S.q={t:0,n:0,ok:0,msg:''};pickQ();}else bar();draw();});
+$('lbl').onclick=()=>{S.labels=!S.labels;$('lbl').setAttribute('aria-pressed',S.labels);draw();};
+$('con').onclick=()=>{S.conGoal=S.conGoal?0:1;if(reduce)S.con=S.conGoal;const b=$('con');b.setAttribute('aria-pressed',!!S.conGoal);
+  b.textContent=S.conGoal?'力を抜く（安静に戻す）':'力を入れる（大腿四頭筋の収縮）';changed();};
+$('tilt').oninput=e=>{S.tilt=+e.target.value;$('oTilt').textContent=S.tilt+'°';changed();};
+$('depth').oninput=e=>{S.depth=+e.target.value;$('oDepth').textContent=S.depth.toFixed(1)+'cm';changed();};
+$('gain').oninput=e=>{S.gain=e.target.value/100;$('oGain').textContent=e.target.value+'%';changed();};
+
+function tips(){
+  const g=geom(S.z,S.con),o=[];
+  if(S.region==='shoulder'){
+    o.push(...VIEWS[S.view].tips);
+    o.push(Math.abs(S.tilt)>=5?'プローブが傾いているため、腱が黒っぽく見えています（異方性）。腱は、走行に平行で皮膚に垂直に当てたときに白く見えます。黒く見えても断裂とは限りません。':
+      'プローブの傾きを変えて、腱が黒っぽく見える「異方性」を確かめてみましょう。');
+    if(S.gain>1.5)o.push('ゲインが高すぎると全体が白っぽくなり、滑液包などの薄い黒い層が見えにくくなります。');
+    $('tips').innerHTML=o.map(s=>'<li>'+s+'</li>').join('');return;
+  }
+  if(S.src==='real'&&RI.length){
+    const e=RI[realIdx()];
+    o.push('実画像：大腿骨の長さの '+e.level+'% の高さで撮った、太ももの輪切りのパノラマ画像です（数字が大きいほど股関節寄りと見られます）。');
+    o.push('水色の線は、データに付いている専門家による大腿直筋の輪郭です。ほかの筋には名前が付いていません。');
+    o.push('太ももの図で上下に動かすと 70%〜20% の6か所の画像に切り替わり、左右に動かすと同じ画像の中で見える範囲が動きます。');
+    o.push('大腿骨の表面は白い弧、その下は黒く抜けます（音響陰影）。');
+    if(S.gain>1.5)o.push('ゲインが高すぎると全体が白っぽくなり、境界が見えにくくなります。');
+    $('tips').innerHTML=o.map(s=>'<li>'+s+'</li>').join('');return;
+  }
+  o.push(S.axis==='short'?'短軸像（輪切り）では筋の断面が見えます。表層の中央にある楕円形が大腿直筋です。':'長軸像（縦切り）では筋線維が斜めの線として見えます（羽状筋の線維の向き）。');
+  if(g.t<0.35)o.push('近位では大腿直筋が大きく、筋の中央に白い線（筋内の腱膜）が見えます。');
+  else if(g.t>0.7)o.push('遠位では大腿直筋が細くなり、内側広筋が大きくなります。');
+  o.push(g.femTop>S.depth?'大腿骨が画面に入っていません。深さを深くしてみましょう。':'大腿骨の表面は白い線になり、その下は音が届かず黒く抜けます（音響陰影）。');
+  if(Math.abs(S.tilt)>=8)o.push('プローブが傾いているため、筋膜や筋の線が暗く見えます（異方性）。皮膚に垂直に当て直しましょう。');
+  if(S.conGoal)o.push('収縮すると大腿直筋が厚く丸くなります。計測モードで安静時と厚さを比べてみましょう。');
+  if(S.gain>1.5)o.push('ゲインが高すぎると全体が白っぽくなり、境界が見えにくくなります。');
+  else if(S.gain<0.7)o.push('ゲインが低すぎると深い部分が暗く、見えにくくなります。');
+  $('tips').innerHTML=o.map(s=>'<li>'+s+'</li>').join('');
+}
+function changed(){
+  S.need=true;drawProbe();tips();
+  if(S.region==='shoulder'){$('stat').textContent='肩｜'+VIEWS[S.view].name+'｜深さ '+S.depth.toFixed(1)+'cm｜ゲイン '+Math.round(S.gain*100)+'%｜傾き '+S.tilt+'°';return;}
+  if(S.src==='real'&&RI.length){$('stat').textContent='実画像 CSA'+RI[realIdx()].level+'｜短軸｜深さ '+S.depth.toFixed(1)+'cm｜ゲイン '+Math.round(S.gain*100)+'%';return;}
+  $('stat').textContent=(S.axis==='short'?'短軸':'長軸')+'｜深さ '+S.depth.toFixed(1)+'cm｜ゲイン '+Math.round(S.gain*100)+'%｜傾き '+S.tilt+'°｜鼠径部から約 '+Math.round(S.z)+'cm';
+}
+function loop(){
+  if(S.con!==S.conGoal){S.con=clamp(S.con+(S.conGoal?0.07:-0.07),0,1);S.need=true;}
+  if(S.need){S.need=false;render();if(S.mode==='quiz'&&S.q&&R.cnt[S.q.t]<R.N*0.01){pickQ();}draw();}
+  requestAnimationFrame(loop);
+}
+legSVG();changed();bar();loop();
+if(document.fonts)document.fonts.ready.then(()=>{S.need=true;});
+}
+</script>
+</body>
+</html>
